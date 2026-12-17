@@ -1,235 +1,4 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>めーオフ Camo Overlay</title>
-
-<style>
-
-@font-face {
-    font-family: Keifont;
-    src: url("./keifont.ttf") format("truetype");
-    font-display: swap;
-}
-
-* {
-    box-sizing: border-box;
-}
-
-[hidden] {
-    display: none !important;
-}
-
-html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
-    background: transparent;
-}
-
-body {
-    font-family: Keifont, system-ui, sans-serif;
-    color: white;
-    font-weight: 800;
-}
-
-#stage {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-}
-
-.side {
-    position: absolute;
-    top: 0;
-    width: 12.5%;
-    height: 100%;
-    overflow: hidden;
-    background: repeating-linear-gradient(
-        90deg,
-        #392078 0%,
-        #392078 25%,
-        #51428c 25%,
-        #51428c 50%
-    );
-}
-
-.leftside {
-    left: 0;
-}
-
-.rightside {
-    right: 0;
-}
-
-#logo {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 92.59vh;
-    height: 11.46vw;
-    object-fit: contain;
-    transform:
-        translate(-50%, -50%)
-        rotate(-90deg);
-}
-
-#date {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 96.3vh;
-    font-size: 8.33vw;
-    letter-spacing: 0.2vw;
-    text-align: center;
-    white-space: nowrap;
-    transform:
-        translate(-50%, -50%)
-        rotate(90deg);
-}
-
-.top {
-    position: absolute;
-    top: 1.85%;
-    left: 13.54%;
-    right: 13.54%;
-    display: grid;
-    grid-template-columns:
-        minmax(0, 1fr)
-        17.14%
-        minmax(0, 1fr);
-    gap: 0.83vw;
-    text-align: center;
-    font-size: 2.08vw;
-}
-
-.top > span,
-.top > strong {
-    padding: 0.63vw 1.04vw;
-    border-radius: 0.63vw;
-    background: rgba(57,32,120,0.7);
-    color: white;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-#left {
-    grid-column: 1;
-    grid-row: 1;
-}
-
-#score {
-    grid-column: 2;
-    grid-row: 1;
-}
-
-#right {
-    grid-column: 3;
-    grid-row: 1;
-}
-
-.bottom {
-    position: absolute;
-    bottom: 1.85%;
-    left: 31.25%;
-    right: 31.25%;
-    padding: 0.63vw 1.04vw;
-    border-radius: 0.63vw;
-    background: rgba(57,32,120,0.7);
-    text-align: center;
-    font-size: 1.56vw;
-}
-
-.bottom span + span:not(:empty) {
-    margin-left: 1.04vw;
-}
-
-#waiting {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    background: #392078;
-    z-index: 100;
-}
-
-</style>
-</head>
-
-<body>
-
-<div id="stage">
-
-    <div class="side leftside">
-        <img id="logo"
-             src="./meeoff-logo.png"
-             alt="めーオフ">
-    </div>
-
-    <div class="side rightside">
-        <div id="date"></div>
-    </div>
-
-    <div class="top">
-
-        <span id="left">PLAYER 1</span>
-
-        <strong id="score" hidden>
-            <span id="a">0</span>
-            –
-            <span id="b">0</span>
-        </strong>
-
-        <span id="right">PLAYER 2</span>
-
-    </div>
-
-    <div class="bottom" id="info">
-        <span id="round">予選</span>
-        <span id="commentary"></span>
-    </div>
-
-    <img id="waiting"
-         src="./waiting.png"
-         hidden>
-
-</div>
-
-<script>
-
-function updateDate() {
-
-    const parts = new Intl.DateTimeFormat(
-        "ja-JP",
-        {
-            timeZone: "Asia/Tokyo",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit"
-        }
-    ).formatToParts(new Date());
-
-    const get = type =>
-        parts.find(p => p.type === type).value;
-
-    document.getElementById("date")
-        .textContent =
-        get("year") + "." +
-        get("month") + "." +
-        get("day");
-}
-
-updateDate();
-setInterval(updateDate, 1000);
-
-</script>
-
-<script type="module">
+ <script type="module">
 
 import {
     stream,
@@ -237,15 +6,14 @@ import {
     onValue
 } from "./firebase.js";
 
-const $ = id =>
-    document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-onValue(stream, s => {
+function render(data) {
 
     const d = {
         ...defaults,
         showScore: false,
-        ...s.val()
+        ...data
     };
 
     for (const k of [
@@ -274,10 +42,74 @@ onValue(stream, s => {
 
     $("waiting").hidden =
         d.mode !== "waiting";
+}
 
+// Firebaseリアルタイム通信
+onValue(stream, s => {
+    render(s.val());
 }, error => {
     console.error("Firebase:", error);
 });
+
+// REST APIによる定期取得
+const API =
+    "https://pokemon-stream-overlay-a846c-default-rtdb.asia-southeast1.firebasedatabase.app/stream.json";
+
+let busy = false;
+
+async function refresh() {
+
+    if (busy) return;
+    busy = true;
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(
+        () => controller.abort(), 4000
+    );
+
+    try {
+
+        const response = await fetch(
+            API + "?t=" + Date.now(),
+            {
+                cache: "no-store",
+                signal: controller.signal
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(response.status);
+        }
+
+        const data = await response.json();
+
+        render(data);
+
+    } catch (error) {
+
+        console.error("REST:", error);
+
+    } finally {
+
+        clearTimeout(timeout);
+        busy = false;
+
+    }
+}
+
+// 1秒ごとに最新データを取得
+refresh();
+setInterval(refresh, 1000);
+
+// アプリ復帰時に再取得
+document.addEventListener(
+    "visibilitychange", refresh
+);
+
+window.addEventListener("focus", refresh);
+window.addEventListener("pageshow", refresh);
+window.addEventListener("online", refresh);
 
 </script>
 
