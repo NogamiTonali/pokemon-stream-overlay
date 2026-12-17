@@ -14,6 +14,10 @@
     font-display: swap;
 }
 
+:root {
+    --info-bg: rgba(57, 32, 120, 0.7);
+}
+
 * {
     box-sizing: border-box;
 }
@@ -35,7 +39,7 @@ body {
     font-family: "Keifont", system-ui, sans-serif;
 }
 
-/* 全体：1920×1080 */
+/* 1920×1080 */
 
 #stage {
     position: absolute;
@@ -49,7 +53,7 @@ body {
     font-weight: 800;
 }
 
-/* 左右の紫ストライプ */
+/* 左右の帯 */
 
 .side {
     position: absolute;
@@ -74,7 +78,7 @@ body {
     right: 0;
 }
 
-/* めーオフロゴ */
+/* 元のめーオフロゴ */
 
 #logo {
     position: absolute;
@@ -108,7 +112,7 @@ body {
         rotate(90deg);
 }
 
-/* プレイヤー名・スコア */
+/* 選手名・スコア */
 
 .top {
     position: absolute;
@@ -128,11 +132,26 @@ body {
 .top > strong {
     padding: 12px 20px;
     border-radius: 12px;
-    background: #392078;
+    background: var(--info-bg);
     color: #ffffff;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+#left {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+#score {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+#right {
+    grid-column: 3;
+    grid-row: 1;
 }
 
 /* ラウンド・実況解説 */
@@ -143,11 +162,12 @@ body {
     left: 600px;
     right: 600px;
     padding: 12px 20px;
-    background: #392078;
+    background: var(--info-bg);
     color: #ffffff;
     border-radius: 12px;
     text-align: center;
     font-size: 30px;
+    overflow-wrap: anywhere;
 }
 
 .bottom span + span:not(:empty) {
@@ -187,7 +207,7 @@ body {
 
         <span id="left">PLAYER 1</span>
 
-        <strong>
+        <strong id="score" hidden>
             <span id="a">0</span>
             –
             <span id="b">0</span>
@@ -197,7 +217,7 @@ body {
 
     </div>
 
-    <div class="bottom">
+    <div class="bottom" id="info">
         <span id="round">予選</span>
         <span id="commentary"></span>
     </div>
@@ -210,7 +230,7 @@ body {
 
 <script>
 
-/* フルHDサイズの維持 */
+/* フルHDの縦横比を維持 */
 
 function resizeStage() {
 
@@ -231,7 +251,7 @@ window.addEventListener(
     resizeStage
 );
 
-/* 日本時間の日付を表示 */
+/* 日本時間の日付 */
 
 function updateDate() {
 
@@ -269,10 +289,14 @@ import {
     onValue
 } from "./firebase.js";
 
+const $ = id =>
+    document.getElementById(id);
+
 onValue(stream, s => {
 
     const d = {
         ...defaults,
+        showScore: false,
         ...s.val()
     };
 
@@ -284,12 +308,32 @@ onValue(stream, s => {
         "round",
         "commentary"
     ]) {
-        document.getElementById(k)
-            .textContent = d[k];
+        $(k).textContent = d[k] ?? "";
     }
 
-    document.getElementById("waiting")
-        .hidden = d.mode !== "waiting";
+    /* スコアを背景ごと非表示 */
+
+    $("score").hidden =
+        d.showScore !== true;
+
+    /* 空欄の選手名は背景も非表示 */
+
+    $("left").hidden =
+        !String(d.left ?? "").trim();
+
+    $("right").hidden =
+        !String(d.right ?? "").trim();
+
+    /* ラウンドと実況が両方空欄なら非表示 */
+
+    $("info").hidden =
+        !String(d.round ?? "").trim() &&
+        !String(d.commentary ?? "").trim();
+
+    /* 待機画面の切り替え */
+
+    $("waiting").hidden =
+        d.mode !== "waiting";
 
 }, error => {
     console.error("Firebase:", error);
