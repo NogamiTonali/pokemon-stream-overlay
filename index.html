@@ -5,9 +5,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>めーオフ 配信操作</title>
-<link rel="stylesheet" href="style.css?v=11">
 
 <style>
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: auto;
+    padding: 20px;
+    max-width: 620px;
+    background: #f5f0fc;
+    color: #302044;
+    font-family: system-ui, sans-serif;
+}
+
+input, button {
+    font: inherit;
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    margin: 6px 0 12px;
+    border: 1px solid #c6b6df;
+}
+
+button {
+    background: #6943a6;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button.active {
+    background: #23774b;
+}
+
+.scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    text-align: center;
+}
+
+.scores button {
+    width: 45%;
+    margin: 5px 2px;
+}
+
+.scores strong {
+    display: block;
+    font-size: 28px;
+}
+
 .mode-buttons {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -15,34 +68,29 @@
     margin: 12px 0;
 }
 
-#mode-live,
-#mode-waiting {
-    position: static !important;
-    inset: auto !important;
-    width: 100% !important;
-    height: 48px !important;
-    min-height: 48px !important;
-    max-height: 48px !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    font-size: 16px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#mode-live.active {
-    background: #23774b;
+.mode-buttons button {
+    height: 48px;
+    padding: 0;
+    margin: 0;
 }
 
 #mode-waiting.active {
     background: #b87920;
 }
+
+#score-toggle {
+    height: 48px;
+    background: #777;
+}
+
+#score-toggle.active {
+    background: #23774b;
+}
+
 </style>
 </head>
 
-<body class="control">
+<body>
 
 <h1>めーオフ 配信操作</h1>
 <p id="status">接続中…</p>
@@ -50,8 +98,10 @@
 <form id="login">
     <input id="email" type="email"
         placeholder="メールアドレス" required>
+
     <input id="password" type="password"
         placeholder="パスワード" required>
+
     <button>ログイン</button>
 </form>
 
@@ -82,35 +132,61 @@
     </button>
 
     <section class="scores">
+
         <div>
             左スコア
             <strong id="a">0</strong>
-            <button data-score="a" data-d="-1">−</button>
-            <button data-score="a" data-d="1">＋</button>
+
+            <button data-score="a"
+                data-d="-1">−</button>
+
+            <button data-score="a"
+                data-d="1">＋</button>
         </div>
 
         <div>
             右スコア
             <strong id="b">0</strong>
-            <button data-score="b" data-d="-1">−</button>
-            <button data-score="b" data-d="1">＋</button>
+
+            <button data-score="b"
+                data-d="-1">−</button>
+
+            <button data-score="b"
+                data-d="1">＋</button>
         </div>
+
     </section>
 
-    <button id="reset">スコアリセット</button>
+    <button id="reset">
+        スコアリセット
+    </button>
+
+    <button id="score-toggle">
+        スコア表示：OFF
+    </button>
 
     <div class="mode-buttons">
-        <button id="mode-live">配信中</button>
-        <button id="mode-waiting">待機中</button>
+
+        <button id="mode-live">
+            配信中
+        </button>
+
+        <button id="mode-waiting">
+            待機中
+        </button>
+
     </div>
 
     <p>
-        <a href="overlay.html" target="_blank">
+        <a href="overlay.html?v=50"
+            target="_blank">
             配信画面を開く
         </a>
     </p>
 
-    <button id="logout">ログアウト</button>
+    <button id="logout">
+        ログアウト
+    </button>
 
 </main>
 
@@ -125,62 +201,68 @@ import {
     signInWithEmailAndPassword,
     onAuthStateChanged,
     signOut
-} from './firebase.js';
+} from "./firebase.js";
 
-const $ = id => document.getElementById(id);
+const $ = id =>
+    document.getElementById(id);
 
 const fields = [
-    'left',
-    'right',
-    'round',
-    'commentary'
+    "left",
+    "right",
+    "round",
+    "commentary"
 ];
 
-let state = {...defaults};
+let state = {
+    ...defaults,
+    showScore: false
+};
+
 let ready = false;
 
 const status = t => {
-    $('status').textContent = t;
+    $("status").textContent = t;
 };
 
 const send = async data => {
     try {
         await update(stream, data);
-        status('反映済み');
+        status("反映済み");
     } catch(e) {
-        status('更新失敗: ' + e.message);
+        status("更新失敗: " + e.message);
     }
 };
 
-$('login').onsubmit = async e => {
+$("login").onsubmit = async e => {
+
     e.preventDefault();
 
     try {
         await signInWithEmailAndPassword(
             auth,
-            $('email').value,
-            $('password').value
+            $("email").value,
+            $("password").value
         );
 
-        $('password').value = '';
+        $("password").value = "";
 
     } catch(e) {
-        status('ログイン失敗: ' + e.message);
+        status("ログイン失敗: " + e.message);
     }
 };
 
 onAuthStateChanged(auth, u => {
 
     const ok =
-        u?.uid === '3qPGh3JcC2dBtpISOWsX8cRa8n73';
+        u?.uid === "3qPGh3JcC2dBtpISOWsX8cRa8n73";
 
-    $('login').hidden = ok;
-    $('panel').hidden = !ok;
+    $("login").hidden = ok;
+    $("panel").hidden = !ok;
 
     status(
         ok
-        ? 'ログイン済み'
-        : '管理者ログインが必要'
+        ? "ログイン済み"
+        : "管理者ログインが必要"
     );
 });
 
@@ -188,6 +270,7 @@ onValue(stream, s => {
 
     state = {
         ...defaults,
+        showScore: false,
         ...s.val()
     };
 
@@ -199,29 +282,39 @@ onValue(stream, s => {
 
     ready = true;
 
-    for (const k of ['a', 'b']) {
+    for (const k of ["a", "b"]) {
         $(k).textContent = state[k];
     }
 
-    $('mode-live').classList.toggle(
-        'active',
-        state.mode === 'live'
+    $("mode-live").classList.toggle(
+        "active",
+        state.mode === "live"
     );
 
-    $('mode-waiting').classList.toggle(
-        'active',
-        state.mode === 'waiting'
+    $("mode-waiting").classList.toggle(
+        "active",
+        state.mode === "waiting"
     );
+
+    $("score-toggle").classList.toggle(
+        "active",
+        state.showScore === true
+    );
+
+    $("score-toggle").textContent =
+        state.showScore === true
+        ? "スコア表示：ON"
+        : "スコア表示：OFF";
 
 }, e => status(e.message));
 
 for (const k of fields) {
     $(k).oninput = () => {
-        $(k).dataset.dirty = '1';
+        $(k).dataset.dirty = "1";
     };
 }
 
-$('apply').onclick = () => {
+$("apply").onclick = () => {
 
     const data = {};
 
@@ -233,7 +326,7 @@ $('apply').onclick = () => {
     send(data);
 };
 
-document.querySelectorAll('[data-score]')
+document.querySelectorAll("[data-score]")
 .forEach(b => {
 
     b.onclick = () => {
@@ -250,19 +343,25 @@ document.querySelectorAll('[data-score]')
     };
 });
 
-$('reset').onclick = () => {
+$("reset").onclick = () => {
     send({a: 0, b: 0});
 };
 
-$('mode-live').onclick = () => {
-    send({mode: 'live'});
+$("score-toggle").onclick = () => {
+    send({
+        showScore: state.showScore !== true
+    });
 };
 
-$('mode-waiting').onclick = () => {
-    send({mode: 'waiting'});
+$("mode-live").onclick = () => {
+    send({mode: "live"});
 };
 
-$('logout').onclick = () => {
+$("mode-waiting").onclick = () => {
+    send({mode: "waiting"});
+};
+
+$("logout").onclick = () => {
     signOut(auth);
 };
 
