@@ -1,1 +1,292 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>めーオフ Overlay</title><link rel="stylesheet" href="style.css"><body class="overlay"><div class="stage" id="stage"><div class="side leftside">めーオフ</div><div class="side rightside">SINGLE<br>BATTLE</div><div class="top"><span id="left">PLAYER 1</span><strong><span id="a">0</span> – <span id="b">0</span></strong><span id="right">PLAYER 2</span></div><div class="bottom"><span id="round">予選</span><span id="commentary"></span></div><img id="waiting" src="waiting.png" hidden></div><script type="module">import {stream,defaults,onValue} from './firebase.js';onValue(stream,s=>{const d={...defaults,...s.val()};for(const k of ['left','right','a','b','round','commentary'])document.getElementById(k).textContent=d[k];document.getElementById('waiting').hidden=d.mode!=='waiting'});</script></body></html>
+
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>めーオフ Overlay</title>
+
+<style>
+
+@font-face {
+    font-family: "Keifont";
+    src: url("./keifont.ttf") format("truetype");
+    font-display: swap;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+}
+
+body {
+    font-family: "Keifont", system-ui, sans-serif;
+}
+
+#stage {
+    position: absolute;
+    width: 1920px;
+    height: 1080px;
+    left: 50%;
+    top: 50%;
+    transform-origin: center center;
+    background: transparent;
+    color: white;
+    font-weight: 800;
+}
+
+.side {
+    position: absolute;
+    top: 0;
+    width: 240px;
+    height: 1080px;
+    overflow: hidden;
+    background: repeating-linear-gradient(
+        90deg,
+        #392078 0px,
+        #392078 60px,
+        #51428c 60px,
+        #51428c 120px
+    );
+}
+
+.leftside {
+    left: 0;
+}
+
+.rightside {
+    right: 0;
+}
+
+/* 元画像の大会ロゴ */
+
+#logo {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 640px;
+    height: auto;
+    max-height: 220px;
+    object-fit: contain;
+    transform:
+        translate(-50%, -50%)
+        rotate(-90deg);
+}
+
+/* 日付 */
+
+#date {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1000px;
+    text-align: center;
+    font-family: "Keifont", sans-serif;
+    font-size: 160px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    white-space: nowrap;
+    transform:
+        translate(-50%, -50%)
+        rotate(90deg);
+}
+
+/* 選手名とスコア */
+
+.top {
+    position: absolute;
+    top: 20px;
+    left: 260px;
+    right: 260px;
+    display: grid;
+    grid-template-columns: 1fr 240px 1fr;
+    gap: 16px;
+    align-items: center;
+    text-align: center;
+    font-size: 40px;
+}
+
+.top > span,
+.top > strong {
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: white;
+    color: #392078;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.top > strong {
+    background: #392078;
+    color: white;
+}
+
+/* ラウンド・実況解説 */
+
+.bottom {
+    position: absolute;
+    bottom: 20px;
+    left: 600px;
+    right: 600px;
+    padding: 12px 20px;
+    background: white;
+    color: #392078;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 30px;
+}
+
+.bottom span + span:not(:empty) {
+    margin-left: 20px;
+}
+
+/* 待機画面 */
+
+#waiting {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    object-fit: contain;
+    background: #392078;
+    z-index: 100;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="stage">
+
+    <div class="side leftside">
+        <img id="logo" src="meeoff-logo.png"
+             alt="めーオフ">
+    </div>
+
+    <div class="side rightside">
+        <div id="date"></div>
+    </div>
+
+    <div class="top">
+        <span id="left">PLAYER 1</span>
+
+        <strong>
+            <span id="a">0</span>
+            –
+            <span id="b">0</span>
+        </strong>
+
+        <span id="right">PLAYER 2</span>
+    </div>
+
+    <div class="bottom">
+        <span id="round">予選</span>
+        <span id="commentary"></span>
+    </div>
+
+    <img id="waiting" src="waiting.png" hidden>
+
+</div>
+
+<script>
+
+/* 1920×1080の比率を維持 */
+
+function resizeStage() {
+
+    const scale = Math.min(
+        window.innerWidth / 1920,
+        window.innerHeight / 1080
+    );
+
+    document.getElementById("stage")
+        .style.transform =
+        `translate(-50%, -50%) scale(${scale})`;
+}
+
+resizeStage();
+
+window.addEventListener("resize", resizeStage);
+
+/* 日本時間で日付を自動更新 */
+
+function updateDate() {
+
+    const parts = new Intl.DateTimeFormat(
+        "ja-JP",
+        {
+            timeZone: "Asia/Tokyo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }
+    ).formatToParts(new Date());
+
+    const get = type =>
+        parts.find(p => p.type === type).value;
+
+    const date =
+        get("year") + "." +
+        get("month") + "." +
+        get("day");
+
+    document.getElementById("date")
+        .textContent = date;
+}
+
+updateDate();
+
+setInterval(updateDate, 1000);
+
+</script>
+
+<script type="module">
+
+import {
+    stream,
+    defaults,
+    onValue
+} from "./firebase.js";
+
+onValue(stream, s => {
+
+    const d = {
+        ...defaults,
+        ...s.val()
+    };
+
+    for (const k of [
+        "left",
+        "right",
+        "a",
+        "b",
+        "round",
+        "commentary"
+    ]) {
+        document.getElementById(k)
+            .textContent = d[k];
+    }
+
+    document.getElementById("waiting")
+        .hidden = d.mode !== "waiting";
+
+});
+
+</script>
+
+</body>
+</html>
