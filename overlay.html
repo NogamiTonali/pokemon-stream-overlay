@@ -1,4 +1,11 @@
 
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>めーオフ Overlay</title>
+
 <style>
 
 @font-face {
@@ -109,7 +116,8 @@ body {
     left: 260px;
     right: 260px;
     display: grid;
-    grid-template-columns: 1fr 240px 1fr;
+    grid-template-columns:
+        minmax(0, 1fr) 240px minmax(0, 1fr);
     gap: 16px;
     align-items: center;
     text-align: center;
@@ -159,3 +167,135 @@ body {
 }
 
 </style>
+</head>
+
+<body>
+
+<div id="stage">
+
+    <div class="side leftside">
+        <img id="logo"
+             src="./meeoff-logo.png"
+             alt="めーオフ">
+    </div>
+
+    <div class="side rightside">
+        <div id="date"></div>
+    </div>
+
+    <div class="top">
+
+        <span id="left">PLAYER 1</span>
+
+        <strong>
+            <span id="a">0</span>
+            –
+            <span id="b">0</span>
+        </strong>
+
+        <span id="right">PLAYER 2</span>
+
+    </div>
+
+    <div class="bottom">
+        <span id="round">予選</span>
+        <span id="commentary"></span>
+    </div>
+
+    <img id="waiting"
+         src="./waiting.png"
+         hidden>
+
+</div>
+
+<script>
+
+/* フルHDサイズの維持 */
+
+function resizeStage() {
+
+    const scale = Math.min(
+        window.innerWidth / 1920,
+        window.innerHeight / 1080
+    );
+
+    document.getElementById("stage")
+        .style.transform =
+        `translate(-50%, -50%) scale(${scale})`;
+}
+
+resizeStage();
+
+window.addEventListener(
+    "resize",
+    resizeStage
+);
+
+/* 日本時間の日付を表示 */
+
+function updateDate() {
+
+    const parts = new Intl.DateTimeFormat(
+        "ja-JP",
+        {
+            timeZone: "Asia/Tokyo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+        }
+    ).formatToParts(new Date());
+
+    const get = type =>
+        parts.find(p => p.type === type).value;
+
+    document.getElementById("date")
+        .textContent =
+        get("year") + "." +
+        get("month") + "." +
+        get("day");
+}
+
+updateDate();
+
+setInterval(updateDate, 1000);
+
+</script>
+
+<script type="module">
+
+import {
+    stream,
+    defaults,
+    onValue
+} from "./firebase.js";
+
+onValue(stream, s => {
+
+    const d = {
+        ...defaults,
+        ...s.val()
+    };
+
+    for (const k of [
+        "left",
+        "right",
+        "a",
+        "b",
+        "round",
+        "commentary"
+    ]) {
+        document.getElementById(k)
+            .textContent = d[k];
+    }
+
+    document.getElementById("waiting")
+        .hidden = d.mode !== "waiting";
+
+}, error => {
+    console.error("Firebase:", error);
+});
+
+</script>
+
+</body>
+</html>
